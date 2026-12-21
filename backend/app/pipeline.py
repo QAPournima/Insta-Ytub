@@ -471,9 +471,26 @@ def run_audio(db: Session, run: WorkflowRun, render: Render, script: Script) -> 
     audio_rel = Path("projects") / str(run.project_id) / "renders" / str(render.id) / "narration.aiff"
     audio_path = Path(settings.object_store_root) / audio_rel
     audio_path.parent.mkdir(parents=True, exist_ok=True)
-    spoken = subprocess.run(["say", "-o", str(audio_path), script.body[:500]], capture_output=True, text=True)
-    if spoken.returncode != 0 or not audio_path.exists():
-        raise RuntimeError(spoken.stderr or "Narration failed")
+    spoken = None
+    last_error = "Narration failed"
+    for _ in range(2):
+        try:
+            spoken = subprocess.run(
+                ["say", "-o", str(audio_path), script.body[:500]],
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+        except subprocess.TimeoutExpired:
+            last_error = "Narration timed out"
+            continue
+        if spoken.returncode == 0 and audio_path.exists():
+            break
+        last_error = spoken.stderr or "Narration failed"
+    else:
+        raise RuntimeError(last_error)
+    if spoken is None or spoken.returncode != 0 or not audio_path.exists():
+        raise RuntimeError(last_error)
     mixed = path.parent / "narrated.mp4"
     command = [
         "ffmpeg",

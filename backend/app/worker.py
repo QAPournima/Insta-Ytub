@@ -6,6 +6,7 @@ from celery.signals import worker_ready
 
 from app.config import settings
 from app.db import SessionLocal, apply_schema
+from app.bin import purge_expired_renders
 from app.orchestrator import execute_pipeline, recover_unfinished_runs
 
 celery_app = Celery("studio", broker=settings.redis_url, backend=settings.redis_url)
@@ -22,6 +23,7 @@ def setup_recovery(**kwargs):
     db = SessionLocal()
     try:
         recover_unfinished_runs(db)
+        purge_expired_renders(db)
     finally:
         db.close()
 

@@ -1,6 +1,9 @@
-import { FormEvent, useEffect, useState } from "react";
-import { api, latestProject } from "../api";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { api, latestProject, type ReviewFolder, type VideoFolder } from "../api";
+import { DeleteVideoButton } from "../components/DeleteVideoButton";
 import { PageHeader, StatusBadge } from "../components/PageHeader";
+import { matchesQuery, SearchField } from "../components/SearchField";
+import { VideoFolderCard } from "../components/VideoFolderCard";
 
 function PlaceholderPage({
   title,
@@ -117,34 +120,53 @@ export function StoryPage() {
 }
 
 export function ProductionPage() {
-  const [renders, setRenders] = useState<{ id: string; status: string; aspect_ratio: string | null; duration_seconds: number | null }[]>([]);
+  const [folders, setFolders] = useState<VideoFolder[]>([]);
+  const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("No renders yet. Production status will appear here after a source is processed.");
 
+  async function loadRenders() {
+    const payload = await api.library();
+    setFolders(payload.folders || []);
+    setNotice(payload.folders?.length ? "" : "No renders yet. Production status will appear here after a source is processed.");
+  }
+
   useEffect(() => {
-    latestProject()
-      .then(async (project) => {
-        if (!project) return;
-        const payload = await api.renders(project.id);
-        setRenders(payload.renders);
-        if (payload.renders.length) setNotice("");
-      })
-      .catch((err: Error) => setNotice(err.message));
+    loadRenders().catch((err: Error) => setNotice(err.message));
   }, []);
+
+  const visibleFolders = useMemo(
+    () => folders
+      .map((folder) => ({
+        ...folder,
+        videos: folder.videos.filter((video) => matchesQuery(query, folder.title, video.part_label, video.title, video.status)),
+      }))
+      .filter((folder) => matchesQuery(query, folder.title) || folder.videos.length > 0),
+    [folders, query],
+  );
+  const renderCount = folders.reduce((sum, folder) => sum + folder.video_count, 0);
 
   return (
     <>
       <PageHeader
         title="Video Production"
-        description="A shared production engine creates channel-specific versions from one source."
-        actions={<StatusBadge label={renders.length ? `${renders.length} render` : "No renders"} tone="empty" />}
+        description="Each create request stays in its own folder so Shorts from one YouTube video are easy to find."
+        actions={<StatusBadge label={renderCount ? `${folders.length} folders · ${renderCount} renders` : "No renders"} tone="empty" />}
       />
+      <SearchField value={query} onChange={setQuery} placeholder="Search by video or folder name" />
       {notice ? <div className="empty">{notice}</div> : null}
-      {renders.map((render) => (
-        <section className="card stack" key={render.id}>
-          <h2>Render {render.id.slice(0, 8)}</h2>
-          <p className="muted">{render.aspect_ratio} · {render.duration_seconds ?? "?"}s · {render.status}</p>
-          <video className="preview" src={`/api/v1/renders/${render.id}/file`} controls />
-        </section>
+      {visibleFolders.map((folder) => (
+        <VideoFolderCard key={folder.project_id} title={folder.title} count={folder.videos.length}>
+          {folder.videos.map((video) => (
+            <article className="card stack video-card" key={video.id}>
+              <video className="preview" src={video.preview_url} poster={video.poster_url} controls preload="metadata" />
+              <div className="video-meta">
+                <h2>{video.part_label || video.title}</h2>
+                <p className="muted">{video.aspect_ratio} · {video.duration_seconds ?? "?"}s · {video.status}</p>
+              </div>
+              <DeleteVideoButton renderId={video.id} onMoved={() => loadRenders().catch((err: Error) => setNotice(err.message))} />
+            </article>
+          ))}
+        </VideoFolderCard>
       ))}
     </>
   );
@@ -161,25 +183,30 @@ export function EditingPage() {
 }
 
 export function ReviewPage() {
-  const [items, setItems] = useState<{ id: string; project_id: string; render_id: string; status: string }[]>([]);
+  const [folders, setFolders] = useState<ReviewFolder[]>([]);
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [script, setScript] = useState("");
   const [qaPassed, setQaPassed] = useState<boolean | null>(null);
   const [notice, setNotice] = useState("");
 
-  async function loadQueue() {
-    const queue = await api.reviewQueue();
-    setItems(queue.items);
-    const first = queue.items[0]?.render_id ?? null;
-    setSelected(first);
-    if (first) {
-      const pack = await api.reviewPackage(first);
-      setScript(pack.script?.body || "");
-      setQaPassed(pack.qa_report?.passed ?? null);
-    } else {
+  async function openReview(renderId: string | null) {
+    setSelected(renderId);
+    if (!renderId) {
       setScript("");
       setQaPassed(null);
+      return;
     }
+    const pack = await api.reviewPackage(renderId);
+    setScript(pack.script?.body || "");
+    setQaPassed(pack.qa_report?.passed ?? null);
+  }
+
+  async function loadQueue() {
+    const queue = await api.reviewQueue();
+    setFolders(queue.folders || []);
+    const first = queue.items[0]?.render_id ?? null;
+    await openReview(first);
   }
 
   useEffect(() => {
@@ -197,32 +224,63 @@ export function ReviewPage() {
     }
   }
 
+  const visibleFolders = useMemo(
+    () => folders
+      .map((folder) => ({
+        ...folder,
+        items: folder.items.filter((item) => matchesQuery(query, folder.title, item.part_label, item.title)),
+      }))
+      .filter((folder) => matchesQuery(query, folder.title) || folder.items.length > 0),
+    [folders, query],
+  );
+  const itemCount = folders.reduce((sum, folder) => sum + folder.video_count, 0);
+
   return (
     <>
       <PageHeader
         title="Human Review Queue"
-        description="Every generated video is shown with its destination channel. Approval is required before publishing."
-        actions={<StatusBadge label={`${items.length} awaiting review`} tone="empty" />}
+        description="Shorts from one YouTube video stay in the same folder. Approval is required before publishing."
+        actions={<StatusBadge label={`${itemCount} awaiting review`} tone="empty" />}
       />
-      {items.length === 0 ? (
+      <SearchField value={query} onChange={setQuery} placeholder="Search review folders by video name" />
+      {itemCount === 0 ? (
         <div className="empty">No videos are waiting for review. When a version passes QA, it will appear here with the script, preview, and QA result.</div>
       ) : (
-        <div className="grid cols-2">
-          <section className="card stack">
-            <h2>Preview</h2>
-            {selected ? <video className="preview" src={`/api/v1/renders/${selected}/file`} controls /> : null}
-            <p className="muted">QA {qaPassed ? "passed" : "not passed"}</p>
-          </section>
-          <section className="card stack">
-            <h2>Script</h2>
-            <p>{script}</p>
-            <div className="row">
-              <button className="btn" type="button" onClick={() => decide("approve")}>Approve selected</button>
-              <button className="btn secondary" type="button" onClick={() => decide("reject")}>Reject</button>
-              <button className="btn secondary" type="button" onClick={() => decide("request_changes")}>Request changes</button>
-            </div>
-          </section>
-        </div>
+        <>
+          {visibleFolders.map((folder) => (
+            <VideoFolderCard key={folder.project_id} title={folder.title} count={folder.items.length}>
+              {folder.items.map((item) => (
+                <article className={`card stack video-card${selected === item.render_id ? " selected" : ""}`} key={item.id}>
+                  <video className="preview" src={item.preview_url || `/api/v1/renders/${item.render_id}/file`} poster={`/api/v1/renders/${item.render_id}/poster`} controls preload="metadata" />
+                  <div className="video-meta">
+                    <h2>{item.part_label || item.title}</h2>
+                    <p className="muted">{item.status}</p>
+                  </div>
+                  <button className="btn secondary compact" type="button" onClick={() => openReview(item.render_id).catch((err: Error) => setNotice(err.message))}>
+                    Review this part
+                  </button>
+                </article>
+              ))}
+            </VideoFolderCard>
+          ))}
+          <div className="grid cols-2">
+            <section className="card stack">
+              <h2>Preview</h2>
+              {selected ? <video className="preview" src={`/api/v1/renders/${selected}/file`} controls /> : null}
+              <p className="muted">QA {qaPassed ? "passed" : "not passed"}</p>
+            </section>
+            <section className="card stack">
+              <h2>Script</h2>
+              <p>{script}</p>
+              <div className="row">
+                <button className="btn" type="button" onClick={() => decide("approve")}>Approve selected</button>
+                <button className="btn secondary" type="button" onClick={() => decide("reject")}>Reject</button>
+                <button className="btn secondary" type="button" onClick={() => decide("request_changes")}>Request changes</button>
+                {selected ? <DeleteVideoButton renderId={selected} onMoved={() => loadQueue().catch((err: Error) => setNotice(err.message))} /> : null}
+              </div>
+            </section>
+          </div>
+        </>
       )}
       {notice ? <p className="muted">{notice}</p> : null}
     </>
@@ -312,34 +370,53 @@ export function PublishingPage() {
 }
 
 export function LibraryPage() {
-  const [renders, setRenders] = useState<{ id: string; status: string }[]>([]);
+  const [folders, setFolders] = useState<VideoFolder[]>([]);
+  const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("The library is empty. Generated versions will list their destination channels here.");
 
+  async function loadLibrary() {
+    const payload = await api.library();
+    setFolders(payload.folders || []);
+    setNotice(payload.folders?.length ? "" : "The library is empty. Generated versions will list their destination channels here.");
+  }
+
   useEffect(() => {
-    latestProject()
-      .then(async (project) => {
-        if (!project) return;
-        const payload = await api.renders(project.id);
-        setRenders(payload.renders);
-        if (payload.renders.length) setNotice("");
-      })
-      .catch((err: Error) => setNotice(err.message));
+    loadLibrary().catch((err: Error) => setNotice(err.message));
   }, []);
+
+  const visibleFolders = useMemo(
+    () => folders
+      .map((folder) => ({
+        ...folder,
+        videos: folder.videos.filter((video) => matchesQuery(query, folder.title, video.part_label, video.title, video.status)),
+      }))
+      .filter((folder) => matchesQuery(query, folder.title) || folder.videos.length > 0),
+    [folders, query],
+  );
+  const videoCount = folders.reduce((sum, folder) => sum + folder.video_count, 0);
 
   return (
     <>
       <PageHeader
         title="Video Library"
-        description="Source videos and channel-specific generated versions stay linked, but stored separately."
-        actions={<StatusBadge label={renders.length ? `${renders.length} versions` : "Empty"} tone="empty" />}
+        description="Each create request is stored as one folder. Search by the original video name to find it quickly."
+        actions={<StatusBadge label={videoCount ? `${folders.length} folders · ${videoCount} videos` : "Empty"} tone="empty" />}
       />
+      <SearchField value={query} onChange={setQuery} placeholder="Search library by video or folder name" />
       {notice ? <div className="empty">{notice}</div> : null}
-      {renders.map((render) => (
-        <section className="card stack" key={render.id} style={{ marginBottom: 16 }}>
-          <h2>Generated version</h2>
-          <p className="muted">{render.status}. No destination channel is attached until you connect accounts and choose one.</p>
-          <video className="preview" src={`/api/v1/renders/${render.id}/file`} controls />
-        </section>
+      {visibleFolders.map((folder) => (
+        <VideoFolderCard key={folder.project_id} title={folder.title} count={folder.videos.length}>
+          {folder.videos.map((render) => (
+            <article className="card stack video-card" key={render.id}>
+              <video className="preview" src={render.preview_url} poster={render.poster_url} controls preload="metadata" />
+              <div className="video-meta">
+                <h2>{render.part_label || render.title}</h2>
+                <p className="muted">{render.status} · version {render.version}</p>
+              </div>
+              <DeleteVideoButton renderId={render.id} onMoved={() => loadLibrary().catch((err: Error) => setNotice(err.message))} />
+            </article>
+          ))}
+        </VideoFolderCard>
       ))}
     </>
   );

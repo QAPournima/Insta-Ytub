@@ -1,7 +1,9 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, type ChannelVideo } from "../api";
+import { DeleteVideoButton } from "../components/DeleteVideoButton";
 import { PageHeader, StatusBadge } from "../components/PageHeader";
+import { VideoFolderCard } from "../components/VideoFolderCard";
 
 type Clip = {
   render_id: string;
@@ -240,18 +242,24 @@ export function ShortsPage() {
         </section>
       ) : null}
       {clips.length ? (
-        <div className="video-grid" style={{ marginTop: 16 }}>
-          {clips.map((clip) => (
-            <article className="card stack video-card" key={clip.render_id}>
-              <video className="short-preview" src={clip.preview_url} poster={clip.poster_url} controls preload="metadata" />
-              <div className="video-meta">
-                <h2>{clip.part_label}</h2>
-                <p className="muted">{clip.duration_seconds.toFixed(1)}s · {clip.status}</p>
-                <p className="muted">{clip.cta}</p>
-              </div>
-              <Link className="btn secondary" to="/review">Open review queue</Link>
-            </article>
-          ))}
+        <div style={{ marginTop: 16 }}>
+          <VideoFolderCard title={title || selectedVideo?.title || "Created Shorts"} count={clips.length}>
+            {clips.map((clip) => (
+              <article className="card stack video-card" key={clip.render_id}>
+                <video className="short-preview" src={clip.preview_url} poster={clip.poster_url} controls preload="metadata" />
+                <div className="video-meta">
+                  <h2>{clip.part_label}</h2>
+                  <p className="muted">{clip.duration_seconds.toFixed(1)}s · {clip.status}</p>
+                  <p className="muted">{clip.cta}</p>
+                </div>
+                <Link className="btn secondary" to="/review">Open review queue</Link>
+                <DeleteVideoButton
+                  renderId={clip.render_id}
+                  onMoved={() => setClips((current) => current.filter((item) => item.render_id !== clip.render_id))}
+                />
+              </article>
+            ))}
+          </VideoFolderCard>
         </div>
       ) : null}
     </>

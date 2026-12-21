@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type Channel, type ChannelVideo } from "../api";
 import { PageHeader, StatusBadge } from "../components/PageHeader";
+import { matchesQuery, SearchField } from "../components/SearchField";
 
 function embedSrc(video: ChannelVideo) {
   if (video.embed_url) return video.embed_url;
@@ -14,6 +15,7 @@ export function MonitoringPage() {
   const [videos, setVideos] = useState<ChannelVideo[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string>("all");
   const [selectedFormat, setSelectedFormat] = useState<"all" | "video" | "short">("all");
+  const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Loading official channel videos…");
   const [status, setStatus] = useState("Loading");
 
@@ -44,8 +46,11 @@ export function MonitoringPage() {
     [selectedChannelId, videos],
   );
   const visibleVideos = useMemo(
-    () => channelVideos.filter((video) => selectedFormat === "all" || (video.content_format || "video") === selectedFormat),
-    [channelVideos, selectedFormat],
+    () => channelVideos.filter((video) => {
+      const formatMatch = selectedFormat === "all" || (video.content_format || "video") === selectedFormat;
+      return formatMatch && matchesQuery(query, video.title);
+    }),
+    [channelVideos, selectedFormat, query],
   );
   const videoCount = channelVideos.filter((video) => (video.content_format || "video") === "video").length;
   const shortCount = channelVideos.filter((video) => video.content_format === "short").length;
@@ -81,6 +86,7 @@ export function MonitoringPage() {
           <option value="video">YouTube videos</option>
           <option value="short">YouTube Shorts</option>
         </select>
+        <SearchField value={query} onChange={setQuery} placeholder="Search by YouTube video name" />
       </div>
       <div className="grid cols-3">
         {[

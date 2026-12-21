@@ -154,7 +154,7 @@ Creates YouTube and Instagram jobs together. Requires approval.
 }
 ```
 
-If an adapter is unfinished, that job is `not_implemented`. The API never returns `published` from this call.
+If no YouTube channel is connected, the YouTube job is `not_connected`. After a real upload, the job is `published` only when YouTube confirms processing. Otherwise it stays `processing` or `failed`. Instagram remains `not_connected` until Meta OAuth exists.
 
 `GET /publish-jobs`  
 `GET /publish-jobs/{job_id}`

@@ -2,7 +2,7 @@
 
 **Product:** Autonomous AI Video Studio  
 **Date:** 2026-12-19  
-**Operator model:** Single operator, one workspace
+**Operator model:** Workspace-first. One operator can start alone and invite teammates later. Channel is the central object.
 
 ## 1. Goals
 
@@ -14,8 +14,8 @@ Do not start with a complicated multi-agent framework. Start with a reliable orc
 
 | Service | Responsibility |
 |---|---|
-| `web` | React + TypeScript dashboard with all 14 modules |
-| `api` | FastAPI: auth for the local operator, uploads, workflow control, review actions, dashboard reads |
+| `web` | React + TypeScript dashboard, including Connected Channels and workspace invite |
+| `api` | FastAPI: workspace auth, channel connections, uploads, workflow control, review actions, dashboard reads |
 | `orchestrator` | Owns workflow state transitions. Agents do not call each other |
 | `worker` | Celery workers for transcription, research, generation, FFmpeg, QA, publishing, analytics |
 | `postgres` | Durable workflow, metadata, reviews, publish jobs, snapshots, intelligence memory |
@@ -119,6 +119,12 @@ Placeholder agents must not write fake transcripts, fake QA passes, fake publish
 - Poison jobs move to `failed` and appear in Agent Activity
 - Publishing retries use the same idempotency key
 
-## 12. First implementation shape
+## 12. Channel-centered data model
 
-The first code milestone scaffolds all 14 dashboard modules, the API contracts, the database schema, the orchestrator states, upload intake, and the review gate. Unfinished agents remain visible and labeled. Real YouTube and Instagram publishing is added only with official APIs, never with simulated success.
+Core entities: User, Workspace, WorkspaceMembership, SocialPlatformAccount, Channel, ChannelProfile, ChannelContent, ChannelAnalytics, SourceVideo, GeneratedVideo, ChannelContentAssignment, ReviewApproval, PublishingJob.
+
+A SocialPlatformAccount stores encrypted OAuth tokens for a Google or Meta login. A Channel is one YouTube channel or one Instagram professional account discovered from that login. ChannelProfile stores that channel's intelligence. One source video can produce multiple generated videos, and each generated video is assigned to destination channels explicitly.
+
+## 13. First implementation shape
+
+Build the frontend first, then the backend. The frontend includes every dashboard module, Connected Channels, channel-specific review, and Invite teammate. Until the backend exists, the UI shows honest empty and not-connected states. It does not invent connected accounts, publishes, or analytics.

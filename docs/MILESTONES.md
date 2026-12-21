@@ -1,7 +1,7 @@
 # Implementation Milestones
 
 **Date:** 2026-12-19  
-**Build choice:** Scaffold all 14 dashboard modules and agent contracts first, then replace placeholders with working agents.  
+**Build choice:** Build the frontend first, including multi-channel screens, then the backend.  
 **Honesty rule:** Every milestone labels working, planned, and placeholder behaviour. No simulated publishing.
 
 ## M0 — Planning
@@ -9,26 +9,24 @@
 **Status:** Written, awaiting operator review  
 **Outcome:** PRD, architecture, agent definitions, schema, API contracts, milestones, external API requirements, infrastructure requirements.
 
-## M1 — Scaffold and durable core
+## M1 — Frontend first
 
-**Outcome:** The studio runs locally. All dashboard modules exist. The API, database, orchestrator states, upload path, and review gate are real.
+**Outcome:** The studio UI runs on localhost with every module, including Connected Channels, channel-specific review, and Invite teammate.
 
 Working:
 
-- Docker Compose for web, api, worker, postgres, redis, object storage
-- Project creation and multi-type asset intake
-- Workflow run persistence and restart recovery
-- Review queue shell that cannot publish without approval
-- Agent Activity showing real step records
-- Platform Settings showing `not_connected`
+- React dashboard navigation
+- Empty and not-connected states
+- Channel recommendation and destination review layouts
+- Workspace settings with Invite teammate
 
-Placeholder, labeled in UI and API:
+Placeholder, labeled in the UI:
 
-- Understanding, research, storytelling, production, editing, audio, QA, publishing, analytics, intelligence
+- Live OAuth connections, Channel Intelligence analysis, generation, publishing, analytics
 
-Tests:
+## M1b — Backend durable core
 
-- Intake, workflow persistence, approval gate, honest publish status
+**Outcome:** FastAPI, Postgres, Redis, Celery, workspace and channel schema, upload intake, workflow persistence, and review/publish gates.
 
 ## M2 — Input understanding
 

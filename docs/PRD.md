@@ -2,8 +2,8 @@
 
 **Product:** Autonomous AI Video Studio  
 **Repository:** [QAPournima/Insta-Ytub](https://github.com/QAPournima/Insta-Ytub)  
-**Audience for v1:** One operator, using their own YouTube and Instagram accounts  
-**Status:** Written from the approved design. Awaiting operator review. Implementation has not started.  
+**Audience for v1:** One workspace that starts with a single operator and can invite teammates  
+**Status:** Updated for multi-channel management and Channel Intelligence. Frontend is built first, then backend.  
 **Date:** 2026-12-19
 
 ## 1. Problem
@@ -31,15 +31,16 @@ The system understands the input, researches the subject where needed, develops 
 
 ## 3. Users and scope
 
-v1 serves a single operator. There is one workspace, one set of platform credentials, and one content library.
+v1 starts as one workspace with one operator. The data model is workspace-based so teammates can be invited later without redesigning channels, publishing, or intelligence.
+
+The platform must manage multiple YouTube channels and Instagram Business/Creator accounts from one application. One Google account is not assumed to equal one YouTube channel.
 
 Out of scope for v1:
 
-- Multi-tenant customer accounts
-- Team roles and shared workspaces
-- Billing
+- Multi-tenant customer billing
 - Instagram image and carousel publishing
 - Guaranteed virality or automated posting without approval
+- Fine-tuning a separate model per channel
 
 ## 4. Design principles
 
@@ -53,6 +54,10 @@ Out of scope for v1:
 8. A post is published only after that platform confirms success.
 9. Do not promise viral outcomes. Views alone are not success. Correlation is not causation.
 10. Working, planned, and placeholder functionality must be labeled honestly.
+11. Channel is the central product object. One shared production engine serves every channel, but knowledge, strategy, analytics, and publishing history stay isolated per channel.
+12. Do not automatically distribute one source video to every connected account.
+13. Do not mix audience, tone, or content strategy across channels.
+14. Access and refresh tokens never appear in the frontend.
 
 ## 5. End-to-end workflow
 
@@ -135,30 +140,62 @@ Additional tracked measures: likes-to-views ratio, traffic sources, audience dem
 
 The learning engine analyses hooks, retention, story structure, pacing, duration, topic, audience reactions, shares, saves, engagement, and publishing patterns. It stores creative decisions, performance, audience response, and lessons in Content Intelligence Memory. Later cycles use those lessons to improve ideas, scripts, hooks, storytelling, duration, and editing. The engine tests similar techniques without copying a successful video, and it does not treat correlation as causation.
 
-## 7. Dashboard modules
+## 7. Multi-channel management and Channel Intelligence
+
+This is a core requirement.
+
+### 7.1 Connected Channels
+
+A dedicated Connected Channels page supports connecting multiple YouTube channels and eligible Instagram Business/Creator accounts through OAuth, discovering channels available to the authenticated account, connecting independently, reconnecting expired connections, disconnecting, and showing connection and permission status.
+
+### 7.2 Independent Channel Intelligence
+
+Each connected channel has its own persistent knowledge profile covering niche, topics, categories, audience where analytics provide it, tone, formats, duration, hooks, storytelling, titles, descriptions, captions, keywords, hashtags, historical performance, retention, and engagement. The profile updates as new content and analytics arrive. Channel knowledge is never mixed.
+
+The system learns through a persistent channel profile. It does not retrain or fine-tune the underlying model when a channel is connected.
+
+### 7.3 Content-to-channel matching
+
+After source analysis, the studio compares topics with channel profiles, recommends relevant channels, allows manual selection and exclusion, and generates channel-specific versions where appropriate. One technology video may become an educational version for one channel, a short-form version with a different hook for another, and no output for an unrelated travel channel.
+
+### 7.4 Channel-specific publishing preparation
+
+Each selected destination independently receives video output, title, caption, description, hashtags, thumbnail, keywords, and suggested publishing time. These details are reviewable and editable before approval.
+
+### 7.5 Review, publishing, and analytics
+
+Review displays each generated video with its destination channel. The operator can approve one video, approve multiple videos, reject, request changes, or regenerate for a particular channel. Approval is recorded before publishing.
+
+Each publishing job has its own destination channel ID, metadata, approval record, status, retries, and confirmed URL. One channel's publish result does not change another channel's status.
+
+Analytics stay separate per channel, with individual dashboards, cross-channel comparison, content history, and channel-specific recommendations. Lessons improve future decisions for that channel only.
+
+## 8. Dashboard modules
 
 1. Overview
-2. Content Input Studio
-3. Research and Ideas
-4. Story and Script Studio
-5. Video Production
-6. Editing Workspace
-7. Human Review Queue
-8. Publishing Calendar
-9. Publishing Monitor
-10. Video Library
-11. Analytics
-12. Content Intelligence
-13. Agent Activity
-14. Platform Settings
+2. Connected Channels
+3. Content Input Studio
+4. Research and Ideas
+5. Story and Script Studio
+6. Video Production
+7. Editing Workspace
+8. Human Review Queue
+9. Publishing Calendar
+10. Publishing Monitor
+11. Video Library
+12. Analytics
+13. Content Intelligence
+14. Agent Activity
+15. Platform Settings
+16. Workspace Settings, including Invite teammate
 
-## 8. First end-to-end milestone
+## 9. First end-to-end milestone
 
-Upload an idea or video → AI understands it → creates and edits a video → runs QA → displays a human review notification → approval → publishes to both platforms.
+Upload an idea or video → AI understands it → recommends channels → creates channel-specific versions → runs QA → displays human review with destinations → approval → publishes to the selected channels.
 
 That is the core product. Analytics and learning build on it.
 
-## 9. Non-functional requirements
+## 10. Non-functional requirements
 
 - React and TypeScript frontend
 - Python and FastAPI backend
@@ -171,6 +208,6 @@ That is the core product. Analytics and learning build on it.
 - Tests for critical workflows
 - No fake integrations or simulated successful publishing
 
-## 10. Success criteria for v1
+## 11. Success criteria for v1
 
-The operator can submit an idea or video, receive an understood and sourced brief, review a produced video with a QA report, approve or reject it, and see honest per-platform publishing status. Disconnected or unfinished integrations never appear as successful publishes or live metrics.
+The operator can connect multiple channels, keep a separate intelligence profile for each, submit source material, receive channel recommendations, review destination-specific videos, approve them, and see honest per-channel publishing status. Disconnected or unfinished integrations never appear as successful publishes or live metrics.

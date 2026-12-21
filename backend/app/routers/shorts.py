@@ -102,7 +102,11 @@ def get_shorts(project_id: UUID, db: Session = Depends(get_db)):
     project = db.get(Project, project_id)
     if project is None:
         raise api_error(404, "not_found", "Project not found.")
-    renders = db.scalars(select(Render).where(Render.project_id == project.id).order_by(Render.version.asc())).all()
+    renders = db.scalars(
+        select(Render)
+        .where(Render.project_id == project.id, Render.deleted_at.is_(None))
+        .order_by(Render.version.asc())
+    ).all()
     clips = []
     for render in renders:
         edit = db.scalars(select(EditDecision).where(EditDecision.render_id == render.id)).first()

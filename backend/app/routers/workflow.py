@@ -207,7 +207,11 @@ def get_storyboard(project_id: UUID, db: Session = Depends(get_db)):
 
 @router.get("/projects/{project_id}/renders")
 def list_renders(project_id: UUID, db: Session = Depends(get_db)):
-    renders = db.scalars(select(Render).where(Render.project_id == project_id).order_by(Render.version.desc())).all()
+    renders = db.scalars(
+        select(Render)
+        .where(Render.project_id == project_id, Render.deleted_at.is_(None))
+        .order_by(Render.version.desc())
+    ).all()
     return {
         "status": "succeeded" if renders else "not_implemented",
         "capability_status": "working" if renders else "placeholder",

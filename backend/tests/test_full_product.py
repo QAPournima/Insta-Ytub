@@ -402,8 +402,16 @@ def test_long_video_can_be_cut_into_numbered_shorts_with_full_video_link(auth_cl
     video = auth_client.get(f"/api/v1/renders/{first['render_id']}/file")
     assert video.status_code == 200
     assert video.headers["content-type"].startswith("video/")
-    queue = auth_client.get("/api/v1/review-queue").json()["items"]
-    assert len(queue) == 2
+    queue = auth_client.get("/api/v1/review-queue").json()
+    assert len(queue["items"]) == 2
+    assert len(queue["folders"]) == 1
+    assert queue["folders"][0]["title"] == "Can AI Replace Software Testers"
+    assert queue["folders"][0]["video_count"] == 2
+    library = auth_client.get("/api/v1/library").json()
+    matching = [folder for folder in library["folders"] if folder["project_id"] == payload["project_id"]]
+    assert len(matching) == 1
+    assert matching[0]["video_count"] == 2
+    assert [video["part_label"] for video in matching[0]["videos"]] == ["Part 1 of 2", "Part 2 of 2"]
     poster = auth_client.get(f"/api/v1/renders/{first['render_id']}/poster")
     assert poster.status_code == 200
     assert poster.headers["content-type"].startswith("image/")

@@ -9,7 +9,8 @@ from app.config import settings
 from app.db import SessionLocal, apply_schema, engine
 from app.orchestrator import recover_unfinished_runs
 from app.bootstrap import ensure_default_workspace
-from app.routers import analytics, channels, projects, publishing, review, session, settings as settings_router, shorts, workflow, workspace
+from app.bin import purge_expired_renders
+from app.routers import analytics, channels, library, projects, publishing, review, session, settings as settings_router, shorts, workflow, workspace
 
 app = FastAPI(title="Autonomous AI Video Studio")
 app.add_middleware(
@@ -35,6 +36,7 @@ def on_startup():
     try:
         ensure_default_workspace(db)
         recover_unfinished_runs(db)
+        purge_expired_renders(db)
     finally:
         db.close()
 
@@ -66,3 +68,4 @@ app.include_router(publishing.router, prefix="/api/v1")
 app.include_router(analytics.router, prefix="/api/v1")
 app.include_router(settings_router.router, prefix="/api/v1")
 app.include_router(shorts.router, prefix="/api/v1")
+app.include_router(library.router, prefix="/api/v1")

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
+import { Clapperboard, Menu, X } from "lucide-react";
 import { api } from "./api";
 import { NAV_ITEMS } from "./nav";
 import { LoginPage } from "./pages/LoginPage";
@@ -8,6 +9,7 @@ import { InputPage } from "./pages/InputPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { MonitoringPage } from "./pages/MonitoringPage";
 import { ShortsPage } from "./pages/ShortsPage";
+import { BinPage } from "./pages/BinPage";
 import {
   ActivityPage,
   CalendarPage,
@@ -44,28 +46,36 @@ export default function App() {
     <div className="app-shell">
       <aside className={`sidebar${menuOpen ? " open" : ""}`}>
         <div className="brand">
-          <strong>AI Video Studio</strong>
-          <span>Multi-channel workspace</span>
+          <div className="brand-mark"><Clapperboard size={20} /></div>
+          <div>
+            <strong>AI Video Studio</strong>
+            <span>Creator workspace</span>
+          </div>
         </div>
         {GROUPS.map((group) => (
           <div className="nav-group" key={group}>
             <p>{group}</p>
-            {NAV_ITEMS.filter((item) => item.group === group).map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === "/"}
-                className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === "/"}
+                  className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Icon size={16} />
+                  {item.label}
+                </NavLink>
+              );
+            })}
           </div>
         ))}
       </aside>
       <main className="main">
         <button className="btn secondary menu-toggle" type="button" onClick={() => setMenuOpen((open) => !open)}>
+          {menuOpen ? <X size={16} /> : <Menu size={16} />}
           {menuOpen ? "Close menu" : "Open menu"}
         </button>
         <Routes>
@@ -82,6 +92,7 @@ export default function App() {
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/publishing" element={<PublishingPage />} />
           <Route path="/library" element={<LibraryPage />} />
+          <Route path="/bin" element={<BinPage />} />
           <Route path="/analytics" element={<MonitoringPage />} />
           <Route path="/intelligence" element={<IntelligencePage />} />
           <Route path="/activity" element={<ActivityPage />} />

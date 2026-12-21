@@ -17,6 +17,56 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+export type CreatedVideo = {
+  id: string;
+  project_id: string;
+  title: string;
+  folder_title?: string;
+  part_label?: string;
+  part_number?: number | null;
+  part_count?: number | null;
+  source_url?: string | null;
+  version: number;
+  status: string;
+  aspect_ratio: string | null;
+  duration_seconds: number | null;
+  preview_url: string;
+  poster_url?: string;
+  deleted_at: string | null;
+  purge_after: string | null;
+  days_remaining: number | null;
+  created_at: string | null;
+};
+
+export type VideoFolder = {
+  project_id: string;
+  title: string;
+  source_url?: string | null;
+  created_at: string | null;
+  video_count: number;
+  videos: CreatedVideo[];
+};
+
+export type ReviewItem = {
+  id: string;
+  project_id: string;
+  render_id: string;
+  status: string;
+  title?: string;
+  folder_title?: string;
+  part_label?: string;
+  part_number?: number | null;
+  preview_url?: string;
+};
+
+export type ReviewFolder = {
+  project_id: string;
+  title: string;
+  created_at: string | null;
+  video_count: number;
+  items: ReviewItem[];
+};
+
 export type ChannelVideo = {
   id: string;
   channel_id: string;
@@ -245,8 +295,12 @@ export const api = {
   },
   invite: (email: string) =>
     request("/api/v1/workspace/invites", { method: "POST", body: JSON.stringify({ email }) }),
-  reviewQueue: () => request<{ items: { id: string; project_id: string; render_id: string; status: string }[] }>("/api/v1/review-queue"),
+  reviewQueue: () => request<{ items: ReviewItem[]; folders: ReviewFolder[] }>("/api/v1/review-queue"),
   publishJobs: () => request<{ jobs: { id: string; platform: string; status: string; platform_url: string | null }[] }>("/api/v1/publish-jobs"),
+  library: () => request<{ renders: CreatedVideo[]; folders: VideoFolder[] }>("/api/v1/library"),
+  bin: () => request<{ retention_days: number; renders: CreatedVideo[]; folders: VideoFolder[] }>("/api/v1/bin"),
+  moveToBin: (renderId: string) => request<CreatedVideo>(`/api/v1/renders/${renderId}/bin`, { method: "POST" }),
+  restoreFromBin: (renderId: string) => request<CreatedVideo>(`/api/v1/renders/${renderId}/restore`, { method: "POST" }),
 };
 
 export async function latestProject() {

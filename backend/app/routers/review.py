@@ -11,11 +11,13 @@ from app.auth import require_operator
 from app.config import settings
 from app.db import get_db
 from app.errors import api_error
+from app.bin import serialize_created_video
 from app.models import (
     AudioAsset,
     Channel,
     EditDecision,
     LicenceRecord,
+    Project,
     QaReport,
     Render,
     ReviewDecision,
@@ -48,18 +50,47 @@ def review_queue(db: Session = Depends(get_db)):
         .where(ReviewNotification.status == "awaiting_review")
         .order_by(ReviewNotification.created_at.desc())
     ).all()
-    return {
-        "items": [
+    items = []
+    for item in notifications:
+        render = db.get(Render, item.render_id)
+        if render is None or render.deleted_at is not None:
+            continue
+        video = serialize_created_video(db, render)
+        project = db.get(Project, item.project_id)
+        items.append(
             {
                 "id": str(item.id),
                 "project_id": str(item.project_id),
                 "render_id": str(item.render_id),
                 "status": item.status,
-                "channel_id": str(render.channel_id) if (render := db.get(Render, item.render_id)) and render.channel_id else None,
+                "channel_id": str(render.channel_id) if render.channel_id else None,
+                "title": video["title"],
+                "folder_title": video["folder_title"],
+                "part_label": video["part_label"],
+                "part_number": video["part_number"],
+                "preview_url": video["preview_url"],
+                "project_created_at": project.created_at.isoformat() if project and project.created_at else None,
             }
-            for item in notifications
-        ]
-    }
+        )
+    folders: dict[str, dict] = {}
+    for item in items:
+        folder = folders.get(item["project_id"])
+        if folder is None:
+            folder = {
+                "project_id": item["project_id"],
+                "title": item["folder_title"],
+                "created_at": item["project_created_at"],
+                "video_count": 0,
+                "items": [],
+            }
+            folders[item["project_id"]] = folder
+        folder["items"].append(item)
+    grouped = list(folders.values())
+    for folder in grouped:
+        folder["items"].sort(key=lambda entry: entry.get("part_number") or 0)
+        folder["video_count"] = len(folder["items"])
+    grouped.sort(key=lambda item: item.get("created_at") or "", reverse=True)
+    return {"items": items, "folders": grouped}
 
 
 @router.get("/renders/{render_id}/review-package")

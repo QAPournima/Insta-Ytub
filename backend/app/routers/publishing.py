@@ -193,6 +193,8 @@ def publish_render(
     render = db.get(Render, render_id)
     if render is None:
         raise api_error(404, "not_found", "Render not found.")
+    if render.deleted_at is not None:
+        raise api_error(409, "conflict", "Restore this video from the bin before publishing.")
     approved = db.scalars(
         select(ReviewDecision).where(
             ReviewDecision.render_id == render.id,
